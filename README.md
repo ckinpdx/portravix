@@ -109,6 +109,9 @@ sound after a tap), and press Start. Talk or type. Stop gives the GPU back.
   unloads llama-swap's idle models. It refuses to evict anything that is mid-task.
 - **The line under the video** shows the stream's health: format, bitrate, how low the buffer got, refills (picture
   and voice paused together) and dropped chunks (a slow link).
+- **Look** (next to Buffer) is applied on the phone after decoding, so it costs no GPU time or bitrate: Plain, Soft
+  (a slight blur that hides the fine crosshatch of the low-resolution render) or Soft + grain (the default: fine
+  moving film grain on top, so the skin reads as texture rather than wax). The phone remembers the choice.
 - **The mic button** turns on hands-free voice: it listens, notices when you stop, and stays shut while the avatar
   speaks.
 - `scripts\serve.py` runs the avatar directly, without the launcher (`--local` also shows the window here).
@@ -144,7 +147,8 @@ you (typed or heard) -> LLM (streamed, sentence by sentence) -> Pocket TTS (CPU)
   with one mood tag (`[warm]`, `[playful]`, ...). The tag is never spoken or shown; it picks that reply's talking
   prompt. Shipped: warm, playful, thoughtful, excited. Adding `talk_<name>.txt` adds a mood.
 
-  A talking prompt over silence makes the face mouth along to nothing, which is why the other states exist. A missing
+  A talking prompt over silence makes the face mouth along to nothing, which is why the other states exist, and why a
+  silent chunk is never talk, even a pause in the middle of a reply or the padding after its last words. A missing
   prompt falls back to idle, then to talk. States change at chunk boundaries, so the face reacts a chunk or two
   (2-4 s) after the moment. Prompt settings take wildcards, so the prompts can live in a folder someone else
   maintains (another agent, say) and new files become new variations at the next start.
@@ -169,6 +173,9 @@ you (typed or heard) -> LLM (streamed, sentence by sentence) -> Pocket TTS (CPU)
   about 15% headroom, and one 0.02 s hiccup in a three-turn test conversation.
 - Her mouth starts ~4 s after your message: the chunk already queued plays out, then one chunk renders. `window = 39`
   starts ~0.7 s sooner but leaves almost no headroom.
+- Seams: each chunk redraws the last 5 frames of the one before. With `[face] seam_crossfade` (on by default, needs
+  MMH3Tools 0.110.1 or newer) those 5 frames are held back and faded into the redraw, which cut the jump at a seam
+  from 1.51x to 1.28x the ordinary frame-to-frame change in a 21 s test. Picture and voice both run 0.21 s later.
 - 512x512 is the largest size that keeps up; render time grows from 544 up.
 - VRAM: ~17 GB for the face worker, plus the LLM.
 

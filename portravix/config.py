@@ -35,6 +35,7 @@ DEFAULTS = {
         "steps": 2,
         "sigmas": [],                 # an explicit sigma schedule ending in 0; replaces steps (a few-step LoRA's)
         "seed": 1,
+        "seam_crossfade": True,       # fade each chunk's last 5 frames into the next chunk's redraw; +0.21 s delay
     },
     "voice": {
         "voice": "eve",

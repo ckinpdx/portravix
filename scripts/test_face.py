@@ -93,6 +93,9 @@ def main():
     print(f"\n{len(frames)} chunks ({len(frames) * face.chunk_seconds:.1f}s of video): median {np.median(trips):.2f}s, "
           f"max {trips.max():.2f}s per {face.chunk_seconds:.3f}s chunk; {int((trips > face.chunk_seconds).sum())} over budget",
           flush=True)
+    if face.av_delay_frames:  # the seam cross-fade shows each frame this much late: delay the sound to match, as the app does
+        d = round(face.av_delay_frames / face.fps * rate)
+        audio = np.concatenate([np.zeros(d, np.float32), audio[:-d]])
     write_mp4(a.out, np.concatenate(frames), audio, face.fps, rate)
     print(f"wrote {a.out}", flush=True)
 

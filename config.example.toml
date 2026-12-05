@@ -43,6 +43,10 @@ window = 56       # frames per chunk: 56 has more headroom, 39 starts replies ~0
 steps = 2
 sigmas = []       # an explicit sigma schedule ending in 0, e.g. [1.0, 0.85714, 0.0] for pi-H3 1.5 2-step; replaces steps
 seed = 1
+# Each chunk redraws the previous chunk's last 5 frames. With this on, those 5 frames are held back and faded into the
+# redraw, which softens the jump at every seam (needs MMH3Tools 0.110.1 or newer). Picture and voice both run 5 frames
+# (0.21 s) later. false = the plain cut.
+seam_crossfade = true
 
 [voice]
 # A Pocket TTS preset voice (eve, mary, jane, anna, vera, jean, charles, paul, george, michael, ...) or a WAV of a

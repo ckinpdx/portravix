@@ -174,7 +174,10 @@ class Prompter:
     """Picks each window's prompt. Speech in the window: talk. Otherwise the client's mode: listen (you are
     talking) or think (her reply is being written), when those prompts exist; else idle, rotating through the idle
     variations, each held for [face] idle_hold windows so she doesn't flit between moods. No idle prompt at all:
-    talk (the behaviour before idle prompts)."""
+    talk (the behaviour before idle prompts).
+
+    A silent window is never talk, even when the client sends it as talk (a pause inside a reply, the padding after
+    its last words): the talking prompt over silence makes the mouth keep moving after the voice stops."""
 
     def __init__(self, conds, hold, seed):
         self.conds = conds
@@ -193,7 +196,7 @@ class Prompter:
         return self.current
 
     def pick(self, mode, silent, mood=None):
-        if not silent or mode == "talk":
+        if not silent:
             name = f"talk_{mood}" if mood and f"talk_{mood}" in self.conds else "talk"
         elif mode in ("listen", "think") and mode in self.conds:
             name = mode
@@ -220,8 +223,17 @@ def main():
     load_s = time.perf_counter() - t
     # warm-up: colour anchor + first carry, with the prompt a silent window will get
     silence = np.zeros(face.samples_per_chunk, np.float32)
-    _, warm = face.render(silence, cond=prompter.pick("idle", True)[1])
+    warm_frames, warm = face.render(silence, cond=prompter.pick("idle", True)[1])
     logging.info("loaded in %.1fs, warm-up window %.1fs", load_s, warm["total_s"])
+    # Seam cross-fade: each window redraws the previous window's last few frames (live.carry_frames). Hold those
+    # frames back one chunk and fade them into the redraw, so the cut between windows becomes a short blend. Every
+    # chunk then shows [faded tail of the previous window, this window minus its own tail]: same length, 5 frames late.
+    hold = getattr(live, "CARRY_FRAMES", 5) if face_cfg["seam_crossfade"] else 0
+    if hold and not hasattr(face, "carry_frames"):
+        logging.warning("[face] seam_crossfade needs MMH3Tools 0.110.1 or newer; seams stay plain cuts")
+        hold = 0
+    held = warm_frames[-hold:].copy() if hold else None    # the warm-up's tail opens the stream
+    ramp = (np.arange(1, hold + 1, dtype=np.float32) / (hold + 1))[:, None, None, None]   # weight of the redraw
 
     # Everything loaded so far lives for the whole session. Freeze it out of the garbage collector's reach: a full
     # collection walking ComfyUI's object graph took 0.24 s every few chunks, enough to stall playback.
@@ -236,7 +248,7 @@ def main():
     moods = sorted(k[5:] for k in conds if k.startswith("talk_"))   # the client sends 1 + index, 0 for none
     header = {"fps": face.fps, "frames_per_chunk": face.frames_per_chunk, "samples_per_chunk": face.samples_per_chunk,
               "audio_rate": config.audio_rate, "width": config.size, "height": config.size, "load_s": load_s,
-              "shm": shm.name, "moods": moods}
+              "shm": shm.name, "moods": moods, "av_delay_frames": hold}
     body = json.dumps(header).encode()
     send(b"R", struct.pack("<I", len(body)) + body)
     try:
@@ -252,7 +264,16 @@ def main():
             name, cond = prompter.pick(mode, is_silent(audio), mood)
             frames, timing = face.render(audio, cond=cond)
             timing["mode"], timing["prompt"] = mode, name
-            shm_frames[:] = frames
+            if hold:
+                redraw = face.carry_frames
+                if redraw is None:
+                    shm_frames[:hold] = held
+                else:
+                    shm_frames[:hold] = (held * (1 - ramp) + redraw * ramp).round().astype(np.uint8)
+                shm_frames[hold:] = frames[:-hold]
+                held = frames[-hold:].copy()
+            else:
+                shm_frames[:] = frames
             meta = json.dumps(timing).encode()
             send(b"F", struct.pack("<I", len(meta)) + meta + struct.pack("<I", 0))
     finally:

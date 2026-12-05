@@ -21,6 +21,7 @@ class Renderer(threading.Thread):
         self.ready = threading.Event()
         self.stop_event = threading.Event()
         self.stats = []  # (wall time, render seconds, speech seconds, lead before, lead after)
+        self._tail, self._tail_speech = None, False  # voice held back to match the face's cross-fade delay
 
     def run(self):
         silence = np.zeros(round(self.face.chunk_seconds * self.face.audio_rate), np.float32)
@@ -43,5 +44,15 @@ class Renderer(threading.Thread):
             if took > lead_before and self.player._played > 0:
                 self.log(f"[face] render took {took:.2f}s with {lead_before:.2f}s queued: playback stalled "
                          f"{took - lead_before:.2f}s")
-            self.player.enqueue(frames, playback_audio, speech=speech_seconds > 0)
+            speech = speech_seconds > 0
+            if self.face.av_delay_frames:  # the worker's pictures run late (seam cross-fade): delay the voice to match
+                d = round(len(playback_audio) * self.face.av_delay_frames / self.face.frames_per_chunk)
+                if self._tail is None:
+                    self._tail = np.zeros(d, np.float32)
+                held_speech = self._tail_speech
+                # speech fills each chunk from its start, so the tail held back has speech only if the chunk was nearly full
+                self._tail_speech = speech_seconds > self.face.chunk_seconds * (1 - d / len(playback_audio))
+                playback_audio, self._tail = np.concatenate([self._tail, playback_audio[:-d]]), playback_audio[-d:].copy()
+                speech = speech or held_speech
+            self.player.enqueue(frames, playback_audio, speech=speech)
             self.stats.append((time.perf_counter(), took, speech_seconds, lead_before, self.player.lead_seconds()))

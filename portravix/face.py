@@ -39,6 +39,9 @@ class Face:
         self.chunk_seconds = self.frames_per_chunk / self.fps
         self.warmup = 0  # the worker renders its own warm-up window before it reports ready
         self.moods = list(header.get("moods", []))  # moods with their own talking prompt
+        # Frames the worker holds back per chunk for the seam cross-fade: its pictures run this much behind the audio
+        # it was given, so whoever pairs frames with sound delays the sound by the same amount.
+        self.av_delay_frames = int(header.get("av_delay_frames", 0))
         self._samples = header["samples_per_chunk"]
         self._shape = (self.frames_per_chunk, header["height"], header["width"], 3)
         self._shm = shared_memory.SharedMemory(name=header["shm"])
@@ -46,7 +49,8 @@ class Face:
         self.last_timing = None
         self.timings = []  # the worker's own timing per chunk, plus send / wait / read on this side
         log(f"[face] ready in {time.perf_counter() - t:.1f}s: {self.frames_per_chunk} frames ({self.chunk_seconds:.3f}s) "
-            f"per chunk at {header['width']}x{header['height']}, {self.fps} fps")
+            f"per chunk at {header['width']}x{header['height']}, {self.fps} fps"
+            + (f", seams cross-faded over {self.av_delay_frames} frames" if self.av_delay_frames else ""))
 
     def _read(self, n):
         buf = b""
