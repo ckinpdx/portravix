@@ -20,6 +20,7 @@ Protocol on stdin/stdout (binary; stdout carries nothing else):
 """
 import argparse
 import hashlib
+import inspect
 import json
 import logging
 import os
@@ -202,13 +203,19 @@ class Prompter:
 
 
 def main():
+    if (cfg["comfyui"]["lora"] or face_cfg["sigmas"]) and "lora" not in inspect.signature(live.load_model).parameters:
+        raise SystemExit("MMH3Tools is too old for [comfyui] lora / [face] sigmas: they need 0.110.0 or newer. "
+                         "Update the pack or remove those settings.")
     t = time.perf_counter()
     config = live.LiveConfig(size=int(face_cfg["size"]), window_frames=int(face_cfg["window"]),
                              steps=int(face_cfg["steps"]), seed=int(face_cfg["seed"]))
+    if face_cfg["sigmas"]:
+        config.sigmas = tuple(float(s) for s in face_cfg["sigmas"])
     vae, audio_vae = live.load_vae(cfg["comfyui"]["video_vae"]), live.load_vae(cfg["comfyui"]["audio_vae"])
     conds, template = conditionings(vae, audio_vae, config)
     prompter = Prompter(conds, face_cfg.get("idle_hold", 2), int(face_cfg["seed"]))
-    model = live.load_model(cfg["comfyui"]["model"])
+    lora = {"lora": cfg["comfyui"]["lora"], "lora_strength": cfg["comfyui"]["lora_strength"]} if cfg["comfyui"]["lora"] else {}
+    model = live.load_model(cfg["comfyui"]["model"], **lora)
     face = live.LiveH3(model, vae, audio_vae, conds["talk"], template, config)
     load_s = time.perf_counter() - t
     # warm-up: colour anchor + first carry, with the prompt a silent window will get

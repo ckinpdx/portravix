@@ -52,6 +52,17 @@ It contains no model weights; you download those yourself (see Setup).
 
    Parakeet (~660 MB) and Pocket TTS download themselves on first use.
 
+   **Alternative to FastH3** (needs MMH3Tools 0.110.0 or newer): the regular H3 Ref2VA model with the pi-H3 1.5
+   two-step LoRA. Set `[comfyui] model` and `lora` to these files and `[face] sigmas = [1.0, 0.85714, 0.0]`:
+
+   | file | folder | from |
+   |---|---|---|
+   | `minimax_h3_ref2va_pruned_nvfp4.safetensors` | `diffusion_models` | [Comfy-Org/MiniMax-H3](https://huggingface.co/Comfy-Org/MiniMax-H3) |
+   | `minimax_pi_h3_1_5_2step_fl2va_pruned_rank_64_fp16.safetensors` | `loras` | [Kijai/MiniMax-H3_comfy](https://huggingface.co/Kijai/MiniMax-H3_comfy/tree/main/loras/pi-H3) (pi-H3 by [Lakonik](https://huggingface.co/Lakonik/pi-H3)) |
+
+   The text encoder also comes as `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors` (15.7 GB instead of 27.1 GB, same
+   repo); set `[comfyui] text_encoder` to use it.
+
 2. **The app's Python environment**, in the Portravix folder:
 
    ```
@@ -68,7 +79,8 @@ It contains no model weights; you download those yourself (see Setup).
    - optionally a voice WAV to clone; set `[voice] voice` to its path. Cloning needs the gated weights: accept the
      terms at [kyutai/pocket-tts](https://huggingface.co/kyutai/pocket-tts) and run `hf auth login` once.
    - `[face] subject`: a description of the person (age, look, hair). It fills `{subject}` in every prompt, and the
-     prompts carry it into each scene.   - optionally your own copies of the prompts in `prompts/`, in H3's structured prompt format (see Expressions
+     prompts carry it into each scene.
+   - optionally your own copies of the prompts in `prompts/`, in H3's structured prompt format (see Expressions
      below). Leave out what they say: the words come from the voice.
 
 The first start encodes every prompt once with H3's text encoder (which briefly needs ~26 GB of VRAM) and caches

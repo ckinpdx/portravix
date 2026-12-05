@@ -14,6 +14,8 @@ DEFAULTS = {
         "url": "http://127.0.0.1:8188",
         "free_before_start": True,    # the launcher asks a running ComfyUI to unload its models before Start
         "model": "fasth3_omniref_qad_nvfp4_comfy.safetensors",
+        "lora": "",                   # a LoRA from models/loras on top of the model, e.g. a few-step distillation
+        "lora_strength": 1.0,
         "text_encoder": "qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
         "video_vae": "minimax_h3_video_vae_int8_convrot.safetensors",
         "audio_vae": "minimax_h3_audio_vae_fp32.safetensors",
@@ -31,6 +33,7 @@ DEFAULTS = {
         "size": 512,
         "window": 56,
         "steps": 2,
+        "sigmas": [],                 # an explicit sigma schedule ending in 0; replaces steps (a few-step LoRA's)
         "seed": 1,
     },
     "voice": {
